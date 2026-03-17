@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Home</title>
+    <link rel="stylesheet" href="index.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar">
+  <a href="index.html" class="logo">
+    <img src="logocruise.png" alt="SailNest Logo" class="logo-img">
+    <span class="logo-text">
+      Sail<span>Nest</span>
+    </span>
+</a>
+  <div class="nav-buttons">
+    <a href="login.html" class="nav-login">Login</a>
+    <a href="register.html" class="nav-register">Register</a>
+  </div>
+</nav>
+  <section class="hero">
+    <div class="hero-content">
+      <h1 class="brand-name">
+        Sail<span>Nest</span>
+      </h1>
+      <h2 class="brand-tagline">
+        Smart Cruise Management System
+      </h2>
+      <p class="brand-description">
+        Experience seamless cruise living. Book services, manage your journey,
+        and enjoy every moment onboard with SailNest's intelligent digital platform.
+      </p>
+      <div class="hero-buttons">
+        <a href="login.html" class="btn primary-btn">Login</a>
+        <a href="register.html" class="btn secondary-btn">Get Started</a>
+      </div>
+    </div>
+    <div class="hero-image">
+      <img src="cruise ship.png" alt="Cruise Ship">
+    </div>
+  </section>
+  <section class="features">
+    <a href="book-services.html" class="feature-card">
+      <img src="booking.png">
+      <h3>Easy Booking services</h3>
+      <p>Book restaurants, spa, and services instantly.</p>
+    </a>
+    <a href="admin.html" class="feature-card">
+      <img src="managment.png">
+      <h3>Smart Management</h3>
+      <p>Efficiently manage cruise operations digitally.</p>
+    </a>
+    <div class="feature-card" onclick="goToDashboard()">
+      <img src="dashboard.png">
+      <h3>Personal Dashboard</h3>
+      <p>Track activities, bookings, and updates easily.</p>
+    </div>
+  </section>
+  <footer>
+    <p>
+      © 2026 SailNest. All Rights Reserved.
+    </p>
+  </footer>
+    <script type="module">
+    import { auth, db } from "./firebase-config.js";
+import {
+onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
+
+import {
+doc,
+getDoc
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+
+
+window.goToDashboard = function(){
+
+const user = auth.currentUser;
+
+if(!user){
+
+window.location.href = "login.html";
+return;
+
+}
+
+redirectUser(user);
+
+};
+
+
+async function redirectUser(user){
+
+try{
+
+const userRef = doc(db,"users",user.uid);
+
+const snap = await getDoc(userRef);
+
+if(!snap.exists()){
+
+alert("User data not found");
+return;
+
+}
+
+const data = snap.data();
+
+
+
+if(data.role === "voyager"){
+
+window.location.href = "voyager.html";
+
+}
+
+else if(data.role === "admin"){
+
+window.location.href = "admin.html";
+
+}
+
+else if(data.role === "manager"){
+
+window.location.href = "manager.html";
+
+}
+
+else if(data.role === "supervisor"){
+
+window.location.href = "supervisor.html";
+
+}
+
+else if(data.role === "headcook"){
+
+window.location.href = "headcook.html";
+
+}
+else{
+
+alert("Unknown role");
+
+}
+
+}
+catch(error){
+
+console.error(error);
+alert("Error loading dashboard");
+
+}
+
+}
+    </script>
+</body>
+</html> 

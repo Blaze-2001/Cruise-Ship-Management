@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>book-services</title>
+    <link rel="stylesheet" href="index.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="page-wrapper">
+  <nav class="navbar">
+    <a href="voyager.html" class="logo">
+    <img src="logocruise.png" alt="SailNest Logo" class="logo-img">
+    <span class="logo-text">
+      Sail<span>Nest</span>
+    </span>
+    </a>
+    <div class="nav-right">
+      <div class="profile-menu">
+        <span class="profile-toggle" onclick="toggleProfileMenu()">
+          My Profile ▾
+        </span>
+        <div class="profile-dropdown" id="profileDropdown">
+          <p id="userName">Voyager</p>
+          <p id="voyagerId">111</p>
+          <a href="my-bookings.html">My Bookings</a>
+          <a href="#" id="logoutBtn">Logout</a>
+        </div>
+      </div>
+    </div>
+  </nav>
+  <main class="main-content">
+    <section class="services-section">
+      <h1 class="services-title">
+        Book Services 🌴
+      </h1>
+      <p class="services-subtitle">
+        Choose from our premium onboard experiences.
+      </p>
+<div class="services-grid">
+  <div class="service-card premium-card">
+    <div class="card-header">
+      <img src="fitness.png">
+      <h3 class="text">Fitness Center</h3>
+    </div>
+    <p class="card-desc">
+      Stay energized with ocean-view workouts.
+    </p>
+    <div class="card-dropdown">
+      <div class="slot available">
+        6:00 AM — Available
+      </div>
+      <div class="slot available">
+        8:00 AM — Available
+      </div>
+      <div class="slot limited">
+        5:00 PM — Limited
+      </div>
+      <div class="slot full">
+        7:00 PM — Full
+      </div>
+    </div>
+  </div>
+  <div class="service-card premium-card">
+    <div class="card-header">
+      <img src="spa.png">
+      <h3 class="text">Spa & Wellness</h3>
+    </div>
+    <p class="card-desc">
+      Relax with luxury treatments at sea.
+    </p>
+    <div class="card-dropdown">
+      <div class="slot available">
+        10:00 AM (Swedish) — Available
+      </div>
+      <div class="slot limited">
+        1:00 PM (Deep Tissue) — Limited
+      </div>
+      <div class="slot available">
+        6:00 PM (Aromatherapy) — Available
+      </div>
+    </div>
+  </div>
+  <div class="service-card premium-card">
+    <div class="card-header">
+      <img src="movie.png">
+      <h3 class="text">Movie Theater</h3>
+    </div>
+    <p class="card-desc">
+      Experience cinema under the stars.
+    </p>
+    <div class="card-dropdown">
+      <div class="slot available">
+        2:00 PM (Avatar 3) — Available
+      </div>
+      <div class="slot available">
+        6:00 PM (Smurfs) — Available
+      </div>
+      <div class="slot limited">
+        9:00 PM (Interstellar) — Limited
+    </div>
+    </div>
+  </div>
+  <div class="service-card premium-card">
+    <div class="card-header">
+      <img src="party.png">
+      <h3 class="text">Party Hall</h3>
+    </div>
+    <p class="card-desc">
+      Host unforgettable ocean celebrations.
+    </p>
+    <div class="card-dropdown">
+      <div class="slot available">
+        4:00 PM (Birthday party) — Available
+      </div>
+      <div class="slot limited">
+        7:00 PM (Business party) — Limited
+      </div>
+      <div class="slot available">
+        10:00 PM (Wedding party) — Available
+      </div>
+    </div>
+  </div>
+</div>
+    </section>
+  </main>
+  <footer class="foot">
+    © 2026 SailNest. All Rights Reserved.
+  </footer>
+</div>
+<script>
+function toggleProfileMenu() {
+const dropdown = document.getElementById("profileDropdown");
+  dropdown.style.display =
+    dropdown.style.display === "block" ? "none" : "block";
+}
+window.addEventListener("click", function(e) {
+  if (!e.target.closest(".profile-menu")) {
+    document.getElementById("profileDropdown").style.display = "none";
+  }
+});
+
+document.querySelectorAll(".slot.available, .slot.limited")
+.forEach(slot => {
+
+slot.addEventListener("click", () => {
+
+alert("Booking Confirmed: " + slot.innerText);
+
+});
+
+});
+</script>
+    <script type="module">
+    import { auth, db } from "./firebase-config.js";
+
+import {
+  onAuthStateChanged,
+  signOut
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
+
+import {
+  doc,
+  getDoc,
+  collection,
+  addDoc,
+  serverTimestamp,
+  query,
+  where,
+  onSnapshot,
+  getDocs
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+
+let currentUserData = null;
+let unsubscribeServices = null;
+let unsubscribeBookings = null;
+
+onAuthStateChanged(auth, async (user) => {
+
+  if (!user) {
+    window.location.href = "login.html";
+    return;
+  }
+
+  try {
+    const userRef = doc(db, "users", user.uid);
+    const snap = await getDoc(userRef);
+
+    if (!snap.exists()) {
+      window.location.href = "login.html";
+      return;
+    }
+
+    const data = snap.data();
+
+    if (data.role !== "voyager") {
+      alert("Access denied");
+      window.location.href = "login.html";
+      return;
+    }
+
+    currentUserData = {
+      uid: user.uid,
+      name: data.name,
+      voyagerId: data.voyagerId
+    };
+
+    document.getElementById("userName").innerText = data.name;
+    document.getElementById("voyagerId").innerText =
+      "Voyager ID: " + data.voyagerId;
+
+    initRealtimeListeners();
+
+  } catch (error) {
+    console.error(error);
+    alert("Error loading profile");
+  }
+});
+
+function initRealtimeListeners() {
+
+  unsubscribeServices = onSnapshot(
+    collection(db, "services"),
+    (snapshot) => {
+
+      snapshot.forEach(docSnap => {
+
+        const serviceData = docSnap.data();
+
+        if (!serviceData.name || !Array.isArray(serviceData.slots)) {
+          console.warn("Invalid service document:", docSnap.id);
+          return;
+        }
+
+        const serviceName = serviceData.name;
+        const slots = serviceData.slots || [];
+
+        document.querySelectorAll(".service-card")
+          .forEach(card => {
+
+            const title = card.querySelector("h3")?.innerText.trim();
+            if (title !== serviceName) return;
+
+            const slotElements = card.querySelectorAll(".slot");
+
+            slotElements.forEach(slotEl => {
+
+              const leftPart =
+                slotEl.innerText.split("—")[0].trim();
+
+              const cleanTime =
+                leftPart.split("(")[0].trim();
+                console.log("HTML SLOT:", leftPart);
+                console.log("FIRESTORE SLOTS:", slots);
+             const firestoreSlot = slots.find(s => {
+                if (s.movie) {
+                  return (
+                    s.time === cleanTime &&
+                    leftPart.toLowerCase().includes(s.movie.toLowerCase())
+                  );
+                }
+
+                if (s.type) {
+                  return (
+                    s.time === cleanTime &&
+                    leftPart.toLowerCase().includes(s.type.toLowerCase())
+                  );
+                }
+
+                return s.time === cleanTime;
+
+              });
+              console.log("Slot HTML:", leftPart);
+              console.log("Firestore slots:", slots);
+
+              if (!firestoreSlot) return;
+
+              slotEl.classList.remove(
+                "available",
+                "limited",
+                "full",
+                "booked"
+              );
+
+              const normalizedStatus = (firestoreSlot.status || "").toLowerCase();
+
+                slotEl.classList.add(normalizedStatus);
+
+                slotEl.innerHTML =
+                  `${leftPart} — ${capitalize(normalizedStatus)}`;
+
+            });
+
+          });
+
+      });
+
+      attachBookingListeners();
+    }
+  );
+
+  const bookingQuery = query(
+    collection(db, "bookings"),
+    where("userId", "==", currentUserData.uid)
+  );
+
+  unsubscribeBookings = onSnapshot(
+    bookingQuery,
+    (snapshot) => {
+
+      document.querySelectorAll(".slot.booked")
+        .forEach(el => el.classList.remove("booked"));
+
+      snapshot.forEach(docSnap => {
+
+        const booking = docSnap.data();
+
+        document.querySelectorAll(".service-card")
+          .forEach(card => {
+
+            const title = card.querySelector("h3")?.innerText.trim();
+            if (title !== booking.serviceName) return;
+
+            card.querySelectorAll(".slot")
+              .forEach(slotEl => {
+
+                const leftPart =
+                  slotEl.innerText.split("—")[0].trim();
+
+                if (leftPart === booking.slot) {
+
+                  slotEl.classList.remove(
+                    "available",
+                    "limited",
+                    "full"
+                  );
+
+                  slotEl.classList.add("booked");
+                  slotEl.innerHTML =
+                    `${booking.slot} — Booked`;
+
+                }
+
+              });
+
+          });
+
+      });
+
+      attachBookingListeners();
+    }
+  );
+}
+
+function attachBookingListeners() {
+
+  document.querySelectorAll(".slot.available, .slot.limited")
+    .forEach(slot => {
+
+      slot.onclick = async () => {
+
+        const card = slot.closest(".service-card");
+        const serviceName =
+          card.querySelector("h3")?.innerText.trim();
+
+        const slotIdentifier =
+          slot.innerText.split("—")[0].trim();
+
+        if (!serviceName || !slotIdentifier) return;
+
+        if (slot.classList.contains("full")) {
+          alert("This slot is full.");
+          return;
+        }
+
+        try {
+
+          const q = query(
+            collection(db, "bookings"),
+            where("userId", "==", currentUserData.uid),
+            where("serviceName", "==", serviceName),
+            where("slot", "==", slotIdentifier)
+          );
+
+          const existing = await getDocs(q);
+
+          if (!existing.empty) {
+            alert("You already booked this slot.");
+            return;
+          }
+
+          const confirmBooking = confirm(
+            `Confirm booking?\n\nService: ${serviceName}\nSlot: ${slotIdentifier}`
+          );
+
+          if (!confirmBooking) return;
+
+          await addDoc(collection(db, "bookings"), {
+            userId: currentUserData.uid,
+            voyagerId: currentUserData.voyagerId,
+            voyagerName: currentUserData.name,
+            serviceName: serviceName,
+            slot: slotIdentifier,
+            status: "confirmed",
+            createdAt: serverTimestamp()
+          });
+
+          alert("Booking Confirmed ✅");
+
+        } catch (error) {
+          console.error(error);
+          alert("Booking failed");
+        }
+      };
+    });
+}
+
+document.getElementById("logoutBtn")
+  .addEventListener("click", async (e) => {
+
+    e.preventDefault();
+
+    if (unsubscribeServices) unsubscribeServices();
+    if (unsubscribeBookings) unsubscribeBookings();
+
+    await signOut(auth);
+    window.location.href = "login.html";
+  });
+
+function capitalize(word) {
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+    </script>
+</body>
+</html>

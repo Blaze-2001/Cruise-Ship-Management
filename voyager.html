@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>voyager</title>
+    <link rel="stylesheet" href="index.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar">
+    <a href="voyager.html" class="logo">
+    <img src="logocruise.png" alt="SailNest Logo" class="logo-img">
+    <span class="logo-text">
+      Sail<span>Nest</span>
+    </span>
+    </a>
+    <div class="nav-right">
+    <div class="profile-menu">
+      <span class="profile-toggle" onclick="toggleProfileMenu()">
+        My Profile ▾
+      </span>
+      <div class="profile-dropdown" id="profileDropdown">
+          <p id="userName">Voyager</p>
+          <p id="voyagerId"></p>
+          <a href="my-bookings.html">My Bookings</a>
+          <a href="#" id="logoutBtn">Logout</a>
+      </div>
+    </div>
+    </div>
+  </nav>
+  <section class="dashboard">
+    <h1 class="dashboard-title">
+      Welcome Aboard, Voyager 🌊
+    </h1>
+    <p class="dashboard-subtitle">
+      Manage your cruise experience effortlessly.
+    </p>
+<div class="dashboard-cards">
+  <div class="dashboard-card" onclick="location.href='book-services.html'">
+    <div class="card-icon">
+      <img src="book.png">
+    </div>
+    <div class="card-content">
+      <h3>Book Services</h3>
+      <p>Reserve dining, spa, and activities.</p>
+    </div>
+    <div class="card-arrow">→</div>
+  </div>
+  <div class="dashboard-card" onclick="location.href='my-bookings.html'">
+    <div class="card-icon">
+      <img src="dashboard.png">
+    </div>
+    <div class="card-content">
+      <h3>My Bookings</h3>
+      <p>Track and manage reservations and orders.</p>
+    </div>
+    <div class="card-arrow">→</div>
+  </div>
+  <div class="dashboard-card" onclick="location.href='order-supplies.html'">
+    <div class="card-icon">
+      <img src="order.png">
+    </div>
+    <div class="card-content">
+      <h3>Order supplies</h3>
+      <p>Order stationary and catering items.</p>
+    </div>
+    <div class="card-arrow">→</div>
+  </div>
+</div>
+  </section>
+  <footer class="down">
+© 2026 SailNest. All Rights Reserved.
+</footer>
+<script type="module">
+    import { auth, db } from "./firebase-config.js";
+    import {
+onAuthStateChanged,
+signOut
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
+
+import {
+doc,
+getDoc
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+
+
+onAuthStateChanged(auth, async(user)=>{
+
+if(user){
+
+try{
+
+const userRef = doc(db, "users", user.uid);
+
+const userSnap = await getDoc(userRef);
+
+
+if(userSnap.exists()){
+
+const data = userSnap.data();
+
+if(data.role === "voyager" && data.approved === false){
+
+alert("Your account is waiting for admin approval.");
+
+await signOut(auth);
+
+window.location.href = "login.html";
+
+return;
+
+}
+
+document.getElementById("userName").innerText = data.name;
+
+const voyagerIdElement = document.getElementById("voyagerId");
+
+if(voyagerIdElement){
+
+voyagerIdElement.innerText =
+"Voyager ID: " + data.voyagerId;
+
+}
+
+localStorage.setItem("uid", user.uid);
+localStorage.setItem("name", data.name);
+localStorage.setItem("role", data.role);
+localStorage.setItem("voyagerId", data.voyagerId);
+
+}
+else{
+
+alert("User data not found");
+
+window.location.href = "login.html";
+
+}
+
+}
+catch(error){
+
+console.error(error);
+
+alert("Error loading user data");
+
+}
+
+}
+else{
+
+window.location.href = "login.html";
+
+}
+
+});
+
+const logoutBtn = document.getElementById("logoutBtn");
+
+if(logoutBtn){
+
+logoutBtn.addEventListener("click", async(e)=>{
+
+e.preventDefault();
+
+try{
+
+await signOut(auth);
+
+localStorage.clear();
+
+
+window.location.href = "login.html";
+
+}
+catch(error){
+
+alert("Logout failed");
+
+}
+});
+}
+</script>
+<script>
+        function toggleProfileMenu() {
+        const dropdown = document.getElementById("profileDropdown");
+        dropdown.style.display =
+            dropdown.style.display === "block" ? "none" : "block";
+        }
+        window.addEventListener("click", function(e) {
+
+        if (!e.target.closest(".profile-menu")) {
+
+            document.getElementById("profileDropdown").style.display = "none";
+        }
+        });
+</script>
+</body>
+</html>

@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My-bookings</title>
+    <link rel="stylesheet" href="index.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="page-wrapper">
+
+<nav class="navbar">
+<a href="voyager.html" class="logo">
+<img src="logocruise.png" class="logo-img">
+<span class="logo-text">Sail<span>Nest</span></span>
+</a>
+<div class="nav-right">
+<div class="profile-menu">
+<span class="profile-toggle" onclick="toggleProfileMenu()">
+My Profile ▾
+</span>
+<div class="profile-dropdown" id="profileDropdown">
+<p id="userName">Voyager</p>
+<p id="voyagerId">ID</p>
+<a href="my-bookings.html">My Bookings</a>
+<a href="#" id="logoutBtn">Logout</a>
+</div>
+</div>
+</div>
+</nav>
+<main class="bookings-main">
+
+
+<h1 class="page">
+My Bookings & Orders
+</h1>
+
+<p class="sub">
+View your service bookings and onboard supply orders
+</p>
+<section class="booking-section">
+
+<h2 class="section-title">
+Service Bookings
+</h2>
+
+<div id="serviceBookings" class="booking-container">
+
+<div class="empty">
+No service bookings yet
+</div>
+
+</div>
+
+</section>
+
+<section class="booking-section">
+<h2 class="section-title">
+Supply Orders
+</h2>
+
+<div id="supplyOrders" class="booking-container">
+<div class="empty">
+No supply orders yet
+</div>
+</div>
+</section>
+</main>
+<footer class="foot">
+© 2026 SailNest. All Rights Reserved.
+</footer>
+</div>
+<script>
+    function toggleProfileMenu(){
+
+const dropdown =
+document.getElementById("profileDropdown");
+
+dropdown.style.display =
+dropdown.style.display === "block"
+? "none"
+: "block";
+
+}
+
+window.addEventListener("click", function(e){
+
+if(!e.target.closest(".profile-menu")){
+
+document.getElementById("profileDropdown").style.display = "none";
+
+}
+
+});
+
+</script>
+    <script type="module">
+    import { auth, db } from "./firebase-config.js";
+    import {
+onAuthStateChanged,
+signOut
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
+
+import {
+doc,
+getDoc,
+collection,
+query,
+where,
+getDocs,
+orderBy
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+
+let currentUser = null;
+
+onAuthStateChanged(auth, async(user)=>{
+
+if(!user){
+window.location.href = "login.html";
+return;
+}
+
+try{
+
+const userRef = doc(db,"users",user.uid);
+const snap = await getDoc(userRef);
+
+if(!snap.exists()){
+window.location.href = "login.html";
+return;
+}
+
+const data = snap.data();
+
+if(data.role !== "voyager"){
+alert("Access denied");
+window.location.href = "login.html";
+return;
+}
+
+currentUser = {
+uid:user.uid,
+name:data.name,
+voyagerId:data.voyagerId
+};
+
+document.getElementById("userName").innerText = data.name;
+document.getElementById("voyagerId").innerText =
+"Voyager ID: " + data.voyagerId;
+
+
+loadServiceBookings();
+loadSupplyOrders();
+
+}
+catch(error){
+console.error(error);
+alert("Error loading bookings");
+}
+
+});
+
+document.getElementById("logoutBtn")
+.addEventListener("click", async(e)=>{
+
+e.preventDefault();
+await signOut(auth);
+window.location.href = "login.html";
+
+});
+
+async function loadServiceBookings(){
+
+const container =
+document.getElementById("serviceBookings");
+
+container.innerHTML = "";
+
+const q = query(
+collection(db,"bookings"),
+where("userId","==",currentUser.uid),
+orderBy("createdAt","desc")
+);
+
+const snapshot = await getDocs(q);
+
+if(snapshot.empty){
+
+container.innerHTML =
+'<div class="empty">No service bookings yet</div>';
+
+return;
+
+}
+
+snapshot.forEach(docSnap=>{
+
+const data = docSnap.data();
+
+const created =
+data.createdAt?.toDate().toLocaleString() || "—";
+
+container.innerHTML += `
+
+<div class="booking-card">
+
+<div class="booking-header">
+
+<span class="booking-id">
+Booking ID: ${docSnap.id}
+</span>
+
+<span class="status ${data.status}">
+${capitalize(data.status)}
+</span>
+
+</div>
+
+<div>
+<strong>Service:</strong> ${data.serviceName}
+</div>
+
+<div>
+<strong>Slot:</strong> ${data.slot}
+</div>
+
+<div class="booking-items">
+Booked on: ${created}
+</div>
+
+</div>
+
+`;
+
+});
+
+}
+async function loadSupplyOrders(){
+
+const container =
+document.getElementById("supplyOrders");
+
+container.innerHTML = "";
+
+const q = query(
+collection(db,"supplyOrders"),
+where("userId","==",currentUser.uid),
+orderBy("createdAt","desc")
+);
+
+const snapshot = await getDocs(q);
+
+if(snapshot.empty){
+
+container.innerHTML =
+'<div class="empty">No supply orders yet</div>';
+
+return;
+
+}
+
+snapshot.forEach(docSnap=>{
+
+const data = docSnap.data();
+
+const created =
+data.createdAt?.toDate().toLocaleString() || "—";
+
+let itemsHTML = "";
+
+data.items.forEach(item=>{
+
+itemsHTML += `
+<div>
+${item.name} (x${item.qty}) — $${item.total}
+</div>
+`;
+
+});
+
+
+container.innerHTML += `
+
+<div class="booking-card">
+
+<div class="booking-header">
+
+<span class="booking-id">
+Order ID: ${docSnap.id}
+</span>
+
+
+</div>
+
+<div class="booking-items">
+${itemsHTML}
+</div>
+
+<div class="total">
+Total: $${data.orderTotal}
+</div>
+
+<div class="booking-items">
+Ordered on: ${created}
+</div>
+
+</div>
+
+`;
+
+});
+
+}
+
+function capitalize(word){
+return word.charAt(0).toUpperCase() + word.slice(1);
+}
+    </script>
+</body>
+</html>

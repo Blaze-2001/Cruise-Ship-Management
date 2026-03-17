@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <link rel="stylesheet" href="index.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="page-wrapper">
+<nav class="navbar">
+<a href="#" class="logo">
+<img src="logocruise.png" class="logo-img">
+<span class="logo-text">Sail<span>Nest</span></span>
+</a>
+<div class="nav-right">
+<div class="profile-menu">
+<span class="profile-toggle" onclick="toggleProfileMenu()">
+Profile ▾
+</span>
+<div class="profile-dropdown" id="profileDropdown">
+<p id="supervisorName">Supervisor</p>
+<a href="#" id="logoutBtn">Logout</a>
+</div>
+</div>
+</div>
+</nav>
+
+<main class="dashboard-main">
+
+<h1 class="page">
+Stationery Orders Overview
+</h1>
+
+<p class="sub">
+View all stationery supply requests from voyagers
+</p>
+
+<section class="dashboard-section">
+
+<div id="stationeryOrders" class="dashboard-container">
+
+<div class="empty">
+No stationery orders available
+</div>
+
+</div>
+
+</section>
+
+</main>
+
+<footer class="foot1">
+© 2026 SailNest. All Rights Reserved.
+</footer>
+<script>
+function toggleProfileMenu(){
+const dropdown =
+document.getElementById("profileDropdown");
+
+dropdown.style.display =
+dropdown.style.display === "block"
+? "none"
+: "block";
+}
+
+window.addEventListener("click", function(e){
+if(!e.target.closest(".profile-menu")){
+document.getElementById("profileDropdown").style.display = "none";
+}
+});
+</script>
+    <script type="module">
+    import { auth, db } from "./firebase-config.js";
+import {
+onAuthStateChanged,
+signOut
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
+
+import {
+doc,
+getDoc,
+collection,
+query,
+orderBy,
+onSnapshot
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+
+
+let currentSupervisor = null;
+let unsubscribeStationery = null;
+
+onAuthStateChanged(auth, async(user)=>{
+
+if(!user){
+window.location.href = "login.html";
+return;
+}
+
+try{
+
+const userRef = doc(db,"users",user.uid);
+const snap = await getDoc(userRef);
+
+if(!snap.exists()){
+window.location.href = "login.html";
+return;
+}
+
+const data = snap.data();
+
+if(data.role !== "supervisor"){
+alert("Access denied");
+window.location.href = "login.html";
+return;
+}
+
+currentSupervisor = {
+uid:user.uid,
+name:data.name
+};
+
+document.getElementById("supervisorName").innerText = data.name;
+
+loadStationeryOrdersRealtime();
+
+}
+catch(error){
+
+console.error(error);
+alert("Error loading dashboard");
+
+}
+
+});
+
+document.getElementById("logoutBtn")
+.addEventListener("click", async(e)=>{
+
+e.preventDefault();
+
+if(unsubscribeStationery){
+unsubscribeStationery();
+}
+
+await signOut(auth);
+
+window.location.href = "login.html";
+
+});
+
+function loadStationeryOrdersRealtime(){
+
+const container =
+document.getElementById("stationeryOrders");
+
+const q = query(
+collection(db,"supplyOrders"),
+orderBy("createdAt","desc")
+);
+
+unsubscribeStationery = onSnapshot(q,(snapshot)=>{
+
+container.innerHTML = "";
+
+if(snapshot.empty){
+
+container.innerHTML =
+'<div class="empty">No stationery orders available</div>';
+
+return;
+
+}
+
+let hasStationeryOrders = false;
+
+snapshot.forEach(docSnap=>{
+
+const data = docSnap.data();
+
+const created =
+data.createdAt?.toDate().toLocaleString() || "—";
+
+
+
+const stationeryItems =
+data.items?.filter(item => item.category === "stationery") || [];
+
+if(stationeryItems.length === 0){
+return;
+}
+
+hasStationeryOrders = true;
+
+
+let itemsHTML = "";
+
+stationeryItems.forEach(item=>{
+
+itemsHTML += `
+
+<div>
+${item.name} (x${item.qty}) — $${item.total}
+</div>
+
+`;
+
+});
+
+
+container.innerHTML += `
+
+<div class="order-card">
+
+<div class="order-header">
+<span class="order-id">
+Order ID: ${docSnap.id}
+</span>
+</div>
+
+<div class="voyager-info">
+<strong>Voyager:</strong> ${data.voyagerName}
+</div>
+
+<div class="voyager-info">
+<strong>Voyager ID:</strong> ${data.voyagerId}
+</div>
+
+<div class="items">
+${itemsHTML}
+</div>
+
+<div class="total">
+Total (Stationery): $${calculateStationeryTotal(stationeryItems)}
+</div>
+
+<div class="order-time">
+Ordered on: ${created}
+</div>
+
+</div>
+
+`;
+
+});
+
+
+if(!hasStationeryOrders){
+
+container.innerHTML =
+'<div class="empty">No stationery orders available</div>';
+
+}
+
+},
+(error)=>{
+
+console.error(error);
+
+container.innerHTML =
+'<div class="empty">Error loading orders</div>';
+
+});
+
+}
+
+function calculateStationeryTotal(items){
+
+return items.reduce((sum,item)=>sum + item.total,0);
+
+}
+
+    </script>
+</body>
+</html>

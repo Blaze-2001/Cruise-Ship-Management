@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>order-supplies</title>
+    <link rel="stylesheet" href="index.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="page-wrapper">
+<nav class="navbar">
+    <a href="voyager.html" class="logo">
+    <img src="logocruise.png" alt="SailNest Logo" class="logo-img">
+    <span class="logo-text">
+      Sail<span>Nest</span>
+    </span>
+    </a>
+    <div class="nav-right">
+      <div class="profile-menu">
+        <span class="profile-toggle" onclick="toggleProfileMenu()">
+          My Profile ▾
+        </span>
+        <div class="profile-dropdown" id="profileDropdown">
+          <p id="userName">Voyager</p>
+          <p id="voyagerId">111</p>
+          <a href="my-bookings.html">My Bookings</a>
+          <a href="#" id="logoutBtn">Logout</a>
+        </div>
+      </div>
+    </div>
+  </nav>
+<main class="order-main">
+
+<section class="order-hero">
+<h1 class="text1">Onboard Orders</h1>
+<p>Request catering equipment and stationery supplies delivered to your cabin.</p>
+</section>
+
+<div class="category-switch">
+<button class="switch-btn active" onclick="switchCategory(event,'catering')">🍽 Catering</button>
+<button class="switch-btn" onclick="switchCategory(event,'stationery')">✏ Stationery</button>
+</div>
+
+<div id="catering" class="products active"></div>
+
+<div id="stationery" class="products"></div>
+
+</main>
+  <div class="cart-trigger"
+       onclick="openCart()"
+       onmouseenter="openCart()">
+    🛒
+  </div>
+  <div class="cart-overlay"
+       id="cartOverlay"
+       onclick="closeCart()">
+  </div>
+  <aside class="cart-drawer" id="cartDrawer">
+    <div class="cart-header">
+      <h2>Your Order</h2>
+      <button class="close-cart"
+              onclick="closeCart()">
+        ✕
+      </button>
+    </div>
+    <div id="cartItems" class="cart-items">
+      <div class="empty-cart">
+        Your cart is empty
+      </div>
+    </div>
+    <div class="cart-footer">
+      <div class="cart-total">
+        Total: $<span id="totalPrice">0</span>
+      </div>
+      <button class="checkout-btn"
+              onclick="placeOrder()">
+        Place Order
+      </button>
+    </div>
+  </aside>
+  <footer class="foot">
+    © 2026 SailNest. All Rights Reserved.
+  </footer>
+</div>
+<script>  
+function toggleProfileMenu() {
+const dropdown = document.getElementById("profileDropdown");
+  dropdown.style.display =
+    dropdown.style.display === "block" ? "none" : "block";
+}
+</script>
+    <script type="module">
+    import { auth, db } from "./firebase-config.js";
+import {
+onAuthStateChanged,
+signOut
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
+
+import {
+doc,
+getDoc,
+collection,
+addDoc,
+onSnapshot,
+serverTimestamp
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+
+let currentUser = null;
+
+onAuthStateChanged(auth, async(user)=>{
+
+if(!user){
+window.location.href = "login.html";
+return;
+}
+
+try{
+
+const userRef = doc(db, "users", user.uid);
+const snap = await getDoc(userRef);
+
+if(!snap.exists()){
+alert("User data not found");
+window.location.href = "login.html";
+return;
+}
+
+const data = snap.data();
+
+if(data.role !== "voyager"){
+alert("Access denied");
+window.location.href = "login.html";
+return;
+}
+
+currentUser = {
+uid: user.uid,
+name: data.name,
+voyagerId: data.voyagerId
+};
+
+document.getElementById("userName").innerText = data.name;
+
+document.getElementById("voyagerId").innerText =
+"Voyager ID: " + data.voyagerId;
+
+}
+catch(error){
+
+console.error(error);
+alert("Error loading profile");
+
+}
+
+});
+
+
+window.addEventListener("click", function(e){
+
+if (!e.target.closest(".profile-menu")){
+document.getElementById("profileDropdown").style.display = "none";
+}
+
+});
+
+
+let cart = [];
+let total = 0;
+
+function loadSupplies(){
+
+onSnapshot(collection(db,"supplies"),(snapshot)=>{
+
+const cateringContainer = document.getElementById("catering");
+const stationeryContainer = document.getElementById("stationery");
+
+cateringContainer.innerHTML = "";
+stationeryContainer.innerHTML = "";
+
+snapshot.forEach(docSnap=>{
+
+const data = docSnap.data();
+
+const card = document.createElement("div");
+card.className = "product-card";
+
+
+card.setAttribute("data-name", data.name);
+card.setAttribute("data-price", data.price);
+card.setAttribute("data-category", data.category);
+
+card.innerHTML = `
+<h3>${data.name}</h3>
+<p class="price">$${data.price}</p>
+<p class="category">${data.category}</p>
+
+<div class="qty-control">
+<button onclick="changeQty(this,-1)">−</button>
+<span>1</span>
+<button onclick="changeQty(this,1)">+</button>
+</div>
+
+<button class="add-btn" onclick="addToCart(this)">Add to Cart</button>
+`;
+
+if(data.category === "catering"){
+cateringContainer.appendChild(card);
+}
+
+if(data.category === "stationery"){
+stationeryContainer.appendChild(card);
+}
+
+});
+
+});
+
+}
+
+loadSupplies();
+
+
+window.switchCategory = function(event, id){
+
+document.querySelectorAll(".products")
+.forEach(p => p.classList.remove("active"));
+
+document.querySelectorAll(".switch-btn")
+.forEach(b => b.classList.remove("active"));
+
+document.getElementById(id).classList.add("active");
+
+event.target.classList.add("active");
+
+};
+
+window.changeQty = function(btn, change){
+
+let span = btn.parentElement.querySelector("span");
+
+let value = parseInt(span.innerText);
+
+value += change;
+
+if(value < 1) value = 1;
+
+span.innerText = value;
+
+};
+
+window.openCart = function(){
+
+document.getElementById("cartDrawer").classList.add("open");
+document.getElementById("cartOverlay").classList.add("show");
+
+};
+
+window.closeCart = function(){
+
+document.getElementById("cartDrawer").classList.remove("open");
+document.getElementById("cartOverlay").classList.remove("show");
+
+};
+
+
+window.addToCart = function(btn){
+
+let card = btn.closest(".product-card");
+
+let name = card.dataset.name;
+let price = parseFloat(card.dataset.price);
+let category = card.dataset.category;
+
+let qty = parseInt(
+card.querySelector(".qty-control span").innerText
+);
+
+let itemTotal = price * qty;
+
+cart.push({
+name,
+qty,
+itemTotal,
+category
+});
+
+total += itemTotal;
+
+updateCart();
+openCart();
+
+};
+
+
+function updateCart(){
+
+let container = document.getElementById("cartItems");
+
+container.innerHTML = "";
+
+if(cart.length === 0){
+
+container.innerHTML =
+'<div class="empty-cart">Your cart is empty</div>';
+
+document.getElementById("totalPrice").innerText = 0;
+
+return;
+
+}
+
+cart.forEach((item,index)=>{
+
+container.innerHTML += `
+
+<div class="cart-item">
+
+<div class="cart-item-name">${item.name}</div>
+
+<div class="cart-item-details">
+Category: ${item.category} <br>
+Qty: ${item.qty} | $${item.itemTotal}
+</div>
+
+<button class="remove-btn"
+onclick="removeItem(${index})">
+✕ Remove
+</button>
+
+</div>
+
+`;
+
+});
+
+document.getElementById("totalPrice").innerText = total;
+
+}
+
+
+window.removeItem = function(index){
+
+total -= cart[index].itemTotal;
+
+cart.splice(index,1);
+
+updateCart();
+
+};
+
+
+window.placeOrder = async function(){
+
+if(cart.length === 0){
+alert("Cart is empty");
+return;
+}
+
+if(!currentUser){
+alert("User not loaded yet");
+return;
+}
+
+try{
+
+const orderItems = cart.map(item => ({
+
+name: item.name,
+qty: item.qty,
+total: item.itemTotal,
+category: item.category
+
+}));
+
+await addDoc(collection(db,"supplyOrders"),{
+
+userId: currentUser.uid,
+voyagerId: currentUser.voyagerId,
+voyagerName: currentUser.name,
+
+items: orderItems,
+
+orderTotal: total,
+
+createdAt: serverTimestamp()
+
+});
+
+alert("Order placed successfully ✅");
+
+cart = [];
+total = 0;
+
+updateCart();
+closeCart();
+
+}
+catch(error){
+
+console.error(error);
+alert("Order failed");
+
+}
+
+};
+document.getElementById("logoutBtn")
+.addEventListener("click", async(e)=>{
+
+e.preventDefault();
+
+await signOut(auth);
+
+window.location.href = "login.html";
+
+});
+
+</script>
+</body>
+</html>

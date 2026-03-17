@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <link rel="stylesheet" href="index.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="page-wrapper">
+<nav class="navbar">
+
+<a href="#" class="logo">
+<img src="logocruise.png" class="logo-img">
+<span class="logo-text">Sail<span>Nest</span></span>
+</a>
+
+<div class="nav-right">
+<div class="profile-menu">
+
+<span class="profile-toggle" onclick="toggleProfileMenu()">
+Profile ▾
+</span>
+
+<div class="profile-dropdown" id="profileDropdown">
+
+<p id="managerName">Manager Name</p>
+<a href="#" id="logoutBtn">Logout</a>
+
+</div>
+</div>
+</div>
+
+</nav>
+
+<main class="dashboard-main">
+
+<h1 class="page">
+Service Bookings Overview
+</h1>
+
+<p class="sub">
+Monitor all voyager service reservations across the ship
+</p>
+
+
+<section class="dashboard-section">
+
+<div id="allServiceBookings" class="dashboard-container">
+
+<div class="empty">
+No service bookings available
+</div>
+
+</div>
+
+</section>
+
+</main>
+
+<footer class="foot1">
+© 2026 SailNest. All Rights Reserved.
+</footer>
+<script>
+function toggleProfileMenu(){
+const dropdown =
+document.getElementById("profileDropdown");
+
+dropdown.style.display =
+dropdown.style.display === "block"
+? "none"
+: "block";
+}
+
+window.addEventListener("click", function(e){
+if(!e.target.closest(".profile-menu")){
+document.getElementById("profileDropdown").style.display = "none";
+}
+});
+</script>
+    <script type="module">
+    import { auth, db } from "./firebase-config.js";
+    import {
+onAuthStateChanged,
+signOut
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
+
+import {
+doc,
+getDoc,
+collection,
+query,
+orderBy,
+onSnapshot
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+
+let currentManager = null;
+let unsubscribeBookings = null;
+
+
+onAuthStateChanged(auth, async(user)=>{
+
+if(!user){
+window.location.href = "login.html";
+return;
+}
+
+try{
+
+const userRef = doc(db,"users",user.uid);
+const snap = await getDoc(userRef);
+
+if(!snap.exists()){
+window.location.href = "login.html";
+return;
+}
+
+const data = snap.data();
+
+if(data.role !== "manager"){
+alert("Access denied");
+window.location.href = "login.html";
+return;
+}
+
+currentManager = {
+uid:user.uid,
+name:data.name
+};
+
+document.getElementById("managerName").innerText = data.name;
+
+loadAllServiceBookingsRealtime();
+
+}
+catch(error){
+console.error(error);
+alert("Error loading dashboard");
+}
+
+});
+
+
+document.getElementById("logoutBtn")
+.addEventListener("click", async(e)=>{
+
+e.preventDefault();
+
+if(unsubscribeBookings){
+unsubscribeBookings();
+}
+
+await signOut(auth);
+window.location.href = "login.html";
+
+});
+
+
+function loadAllServiceBookingsRealtime(){
+
+const container =
+document.getElementById("allServiceBookings");
+
+const q = query(
+collection(db,"bookings"),
+orderBy("createdAt","desc")
+);
+
+
+unsubscribeBookings = onSnapshot(q,(snapshot)=>{
+
+container.innerHTML = "";
+
+if(snapshot.empty){
+container.innerHTML =
+'<div class="empty">No service bookings available</div>';
+return;
+}
+
+snapshot.forEach(docSnap=>{
+
+const data = docSnap.data();
+
+const created =
+data.createdAt?.toDate().toLocaleString() || "—";
+
+container.innerHTML += `
+
+<div class="booking-card">
+
+<div class="booking-header">
+
+<span class="booking-id">
+Booking ID: ${docSnap.id}
+</span>
+
+<span class="status ${data.status}">
+${capitalize(data.status)}
+</span>
+
+</div>
+
+<div class="voyager-info">
+<strong>Voyager:</strong> ${data.voyagerName}
+</div>
+
+<div class="voyager-info">
+<strong>Voyager ID:</strong> ${data.voyagerId}
+</div>
+
+<div class="service-info">
+<strong>Service:</strong> ${data.serviceName}
+</div>
+
+<div class="slot-info">
+<strong>Slot:</strong> ${data.slot}
+</div>
+
+<div class="booking-time">
+Booked on: ${created}
+</div>
+
+</div>
+
+`;
+
+});
+
+},(error)=>{
+
+console.error(error);
+
+container.innerHTML =
+'<div class="empty">Error loading bookings</div>';
+
+});
+
+}
+
+function capitalize(word){
+return word.charAt(0).toUpperCase() + word.slice(1);
+}
+    </script>
+</body>
+</html>

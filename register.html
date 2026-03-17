@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>register</title>
+    <link rel="stylesheet" href="index.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar">
+    <a href="index.html" class="logo">
+    <img src="logocruise.png" alt="SailNest Logo" class="logo-img">
+    <span class="logo-text">
+      Sail<span>Nest</span>
+    </span>
+    </a>
+  </nav>
+  <section class="register-section">
+    <div class="register-container">
+      <div class="register-form">
+        <h1>Create Account</h1>
+        <p>Join SailNest and enjoy seamless cruise management.</p>
+        <form id="registerForm">
+          <input type="text" id="name" placeholder="Full Name" required>
+          <input type="email" id="email" placeholder="Email Address" required>
+          <input type="password" id="password" placeholder="Password" required>
+          <input type="password" id="confirmPassword" placeholder="Confirm Password" required>
+          <button type="submit" class="btn primary-btn">
+            Register
+          </button>
+        </form>
+        <p class="login-link">
+          Already have an account?
+          <a href="login.html">Login</a>
+        </p>
+      </div>
+      <div class="register-image">
+        <img src="registercruise.png" alt="Cruise Illustration">
+      </div>
+    </div>
+  </section>    
+    <script type="module">
+    import { auth, db } from "./firebase-config.js";
+    import {
+createUserWithEmailAndPassword
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
+
+import {
+doc,
+setDoc,
+serverTimestamp,
+collection,
+getDocs
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+
+const registerForm = document.getElementById("registerForm");
+
+registerForm.addEventListener("submit", async (e) => {
+
+e.preventDefault();
+
+
+const name = document.getElementById("name").value.trim();
+
+const email = document.getElementById("email").value.trim();
+
+const password = document.getElementById("password").value;
+
+const confirmPassword = document.getElementById("confirmPassword").value;
+
+
+if(password !== confirmPassword){
+
+alert("Passwords do not match");
+
+return;
+
+}
+
+if(password.length < 6){
+
+alert("Password must be at least 6 characters");
+
+return;
+
+}
+
+
+try{
+
+
+const userCredential =
+await createUserWithEmailAndPassword(auth, email, password);
+
+const user = userCredential.user;
+
+
+const usersCollection = collection(db, "users");
+
+const snapshot = await getDocs(usersCollection);
+
+const voyagerNumber = snapshot.size + 1001;
+
+const voyagerId = "VY" + voyagerNumber;
+
+
+await setDoc(doc(db, "users", user.uid), {
+
+uid: user.uid,
+
+name: name,
+
+email: email,
+
+role: "voyager",
+
+voyagerId: voyagerId,
+
+approved:false,
+
+createdAt: serverTimestamp()
+
+});
+
+
+alert("Registration successful! Your Voyager ID: " + voyagerId);
+
+
+
+window.location.href = "login.html";
+
+
+}catch(error){
+
+console.error(error);
+
+alert(error.message);
+
+}
+
+});
+    </script>
+</body>
+</html>

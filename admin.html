@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard</title>
+    <link rel="stylesheet" href="index.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<nav class="navbar">
+
+<div class="logo">
+<img src="logocruise.png" class="logo-img">
+<span class="logo-text">Sail<span>Nest</span></span>
+</div>
+
+<div class="nav-right">
+<div class="profile-menu">
+
+<span class="profile-toggle" onclick="toggleProfileMenu()">
+Profile ▾
+</span>
+
+<div class="profile-dropdown" id="profileDropdown">
+<p id="managerName">Manager Name</p>
+<a href="#" id="logoutBtn">Logout</a>
+</div>
+
+</div>
+</div>
+
+</nav>
+
+<main class="dashboard">
+
+<section class="card">
+
+<h2>Pending Voyager Registrations</h2>
+
+<div id="pendingUsers" class="list-container"></div>
+
+</section>
+
+
+<section class="card">
+
+<h2>Manage Supply Items</h2>
+
+<div class="supply-form">
+
+<input
+type="text"
+id="supplyName"
+placeholder="Item Name"
+>
+
+<input
+type="number"
+id="supplyPrice"
+placeholder="Price"
+>
+
+<select id="supplyCategory">
+
+<option value="stationery">Stationery</option>
+<option value="catering">Catering</option>
+
+</select>
+
+<button id="addSupply">
+Add Item
+</button>
+
+</div>
+
+<div id="stationeryList" class="list-container"></div>
+
+<div id="cateringList" class="list-container"></div>
+
+</section>
+
+<section class="card">
+
+<h2>Service Availability Control</h2>
+
+<div id="servicesList" class="list-container"></div>
+
+</section>
+
+
+</main>
+
+
+
+<script>
+
+function toggleProfileMenu(){
+
+const dropdown =
+document.getElementById("profileDropdown");
+
+dropdown.style.display =
+dropdown.style.display === "block"
+? "none"
+: "block";
+
+}
+
+window.addEventListener("click",(e)=>{
+
+if(!e.target.closest(".profile-menu")){
+
+document.getElementById("profileDropdown").style.display="none";
+
+}
+
+});
+
+</script>
+
+
+
+<script type="module">
+
+import { auth, db } from "./firebase-config.js";
+
+import {
+onAuthStateChanged,
+signOut
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
+
+import {
+doc,
+getDoc,
+updateDoc,
+deleteDoc,
+collection,
+addDoc,
+onSnapshot,
+query,
+where
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+
+
+let currentAdmin = null;
+
+onAuthStateChanged(auth, async (user)=>{
+
+if(!user){
+
+window.location.href="login.html";
+return;
+
+}
+
+const ref = doc(db,"users",user.uid);
+const snap = await getDoc(ref);
+
+if(!snap.exists() || snap.data().role !== "admin"){
+
+alert("Access denied");
+window.location.href="login.html";
+return;
+
+}
+
+currentAdmin = snap.data();
+
+document.getElementById("managerName").innerText =
+currentAdmin.name;
+
+loadPendingUsers();
+loadSupplies();
+loadServices();
+
+});
+
+function loadPendingUsers(){
+
+const q = query(
+collection(db,"users"),
+where("role","==","voyager"),
+where("approved","==",false)
+);
+
+onSnapshot(q,(snapshot)=>{
+
+const container =
+document.getElementById("pendingUsers");
+
+container.innerHTML="";
+
+snapshot.forEach(docSnap=>{
+
+const user = docSnap.data();
+
+const row = document.createElement("div");
+
+row.className="list-row";
+
+row.innerHTML = `
+<span>
+${user.name} (${user.voyagerId})
+</span>
+
+<button class="approve-btn">
+Approve
+</button>
+`;
+
+row.querySelector("button")
+.onclick = ()=>approveVoyager(docSnap.id);
+
+container.appendChild(row);
+
+});
+
+});
+
+}
+
+
+async function approveVoyager(id){
+
+await updateDoc(doc(db,"users",id),{
+approved:true
+});
+
+}
+
+
+document
+.getElementById("addSupply")
+.addEventListener("click",async ()=>{
+
+const name =
+document.getElementById("supplyName").value.trim();
+
+const price =
+document.getElementById("supplyPrice").value;
+
+const category =
+document.getElementById("supplyCategory").value;
+
+if(!name || !price){
+
+alert("Enter item details");
+return;
+
+}
+
+await addDoc(collection(db,"supplies"),{
+
+name:name,
+price:Number(price),
+category:category
+
+});
+
+document.getElementById("supplyName").value="";
+document.getElementById("supplyPrice").value="";
+
+});
+
+
+
+function loadSupplies(){
+
+onSnapshot(collection(db,"supplies"),(snapshot)=>{
+
+const stationery =
+document.getElementById("stationeryList");
+
+const catering =
+document.getElementById("cateringList");
+
+stationery.innerHTML="";
+catering.innerHTML="";
+
+snapshot.forEach(docSnap=>{
+
+const item = docSnap.data();
+const id = docSnap.id;
+
+const row = document.createElement("div");
+
+row.className="list-row";
+
+row.innerHTML = `
+<span>
+${item.name} — ₹${item.price}
+</span>
+
+<button class="delete-btn">
+Delete
+</button>
+`;
+
+row.querySelector("button")
+.onclick = ()=>deleteSupply(id);
+
+if(item.category === "stationery"){
+
+stationery.appendChild(row);
+
+}
+
+if(item.category === "catering"){
+
+catering.appendChild(row);
+
+}
+
+});
+
+});
+
+}
+
+
+async function deleteSupply(id){
+
+await deleteDoc(doc(db,"supplies",id));
+
+}
+
+
+function loadServices(){
+
+onSnapshot(collection(db,"services"),(snapshot)=>{
+
+const container =
+document.getElementById("servicesList");
+
+container.innerHTML="";
+
+snapshot.forEach(docSnap=>{
+
+const service = docSnap.data();
+const serviceId = docSnap.id;
+
+if(!Array.isArray(service.slots)) return;
+
+service.slots.forEach((slot,index)=>{
+
+const row = document.createElement("div");
+
+row.className="list-row";
+
+row.innerHTML = `
+
+<span>
+
+${service.name} - ${slot.time}
+
+${slot.movie ? " ("+slot.movie+")" : ""}
+
+${slot.type ? " ("+slot.type+")" : ""}
+
+</span>
+
+<select>
+
+<option value="available">Available</option>
+<option value="limited">Limited</option>
+<option value="full">Full</option>
+
+</select>
+
+`;
+
+const select = row.querySelector("select");
+
+select.value = slot.status;
+
+select.onchange = ()=>{
+
+updateSlot(serviceId,index,select.value);
+
+};
+
+container.appendChild(row);
+
+});
+
+});
+
+});
+
+}
+
+
+async function updateSlot(serviceId,index,newStatus){
+
+const ref = doc(db,"services",serviceId);
+
+const snap = await getDoc(ref);
+
+const data = snap.data();
+
+data.slots[index].status = newStatus;
+
+await updateDoc(ref,{
+slots:data.slots
+});
+
+}
+document
+.getElementById("logoutBtn")
+.addEventListener("click",async(e)=>{
+
+e.preventDefault();
+
+await signOut(auth);
+
+window.location.href="login.html";
+
+});
+
+</script>
+</body>
+</html>
